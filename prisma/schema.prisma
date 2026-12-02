@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum VehicleStatus {
+  EM_PREPARACAO
+  DISPONIVEL
+  RESERVADO
+  VENDIDO
+  REPASSE
+}
+
+enum VehicleOrigin {
+  PARTICULAR
+  LOCADORA
+  TROCA
+}
+
+enum InspectionStatus {
+  PENDENTE
+  APROVADO
+  APROVADO_COM_APONTAMENTO
+  REPROVADO
+}
+
+enum ClientType {
+  PF
+  PJ
+}
+
+enum SaleStatus {
+  NEGOCIACAO
+  PROPOSTA
+  FECHADA
+  ENTREGUE
+  CANCELADA
+}
+
+enum PaymentMethod {
+  A_VISTA
+  FINANCIAMENTO
+  CARTAO
+  PARCELAMENTO_DIRETO
+}
+
+enum PaymentStatus {
+  PENDENTE
+  EM_ANALISE
+  APROVADO
+  CCB_ASSINADA
+  GRAVAME_INSERIDO
+  PAGO_AGUARDANDO_BANCO
+  COMPENSADO
+  CANCELADO
+}
+
+enum DeliveryStatus {
+  PENDENTE
+  LIBERADO
+  ENTREGUE
+}
+
+enum DocumentType {
+  CNH
+  RG
+  COMPROVANTE_RESIDENCIA
+  COMPROVANTE_RENDA
+  NFE_ENTRADA
+  NFE_SAIDA
+  CRLV_E
+  ATPV_E_RENAVE
+  LAUDO_CAUTELAR
+  LAUDO_TRANSFERENCIA_ECV
+  CSV_GNV
+  CONTRATO_COMPRA_VENDA
+  TERMO_GARANTIA
+  TERMO_ENTREGA
+  OUTRO
+}
+
+enum DocumentOwnerType {
+  VEHICLE
+  SALE
+  CLIENT
+}
+
+model Vehicle {
+  id               String           @id @default(cuid())
+  brand            String
+  model            String
+  version          String
+  yearFab          Int
+  yearModel        Int
+  plate            String           @unique
+  renavam          String?
+  chassis          String?
+  color            String
+  km               Int
+  purchasePrice    Float
+  salePrice        Float
+  fipePrice        Float?
+  status           VehicleStatus    @default(EM_PREPARACAO)
+  origin           VehicleOrigin    @default(PARTICULAR)
+  inspectionStatus InspectionStatus @default(PENDENTE)
+  antiCorrosionOk  Boolean          @default(false)
+  notes            String?
+  entryDate        DateTime         @default(now())
+  soldDate         DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  preparationCosts PreparationCost[]
+  documents        Document[]
+  sales            Sale[]
+  tradeInSource    TradeIn?         @relation("TradeInVehicle")
+}
+
+model PreparationCost {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  description String
+  category    String
+  amount      Float
+  createdAt   DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+}
+
+model Client {
+  id        String     @id @default(cuid())
+  type      ClientType @default(PF)
+  name      String
+  email     String?
+  phone     String?
+  cpfCnpj   String?
+  rg        String?
+  address   String?
+  city      String?
+  state     String?
+  income    Float?
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  sales     Sale[]
+  documents Document[]
+  reminders PostSaleReminder[]
+}
+
+model Sale {
+  id            String         @id @default(cuid())
+  vehicleId     String
+  clientId      String
+  status        SaleStatus     @default(NEGOCIACAO)
+  paymentMethod PaymentMethod
+  paymentStatus PaymentStatus  @default(PENDENTE)
+  deliveryStatus DeliveryStatus @default(PENDENTE)
+
+  salePrice      Float
+  downPayment    Float          @default(0)
+  tradeInValue   Float          @default(0)
+  financedAmount Float?
+  installments   Int?
+  installmentValue Float?
+  bankName       String?
+  cardTaxPercent Float?
+  notes          String?
+
+  contractSigned Boolean        @default(false)
+  bankConfirmed  Boolean        @default(false)
+  paidToStore    Boolean        @default(false)
+  deliveredAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  vehicle   Vehicle    @relation(fields: [vehicleId], references: [id])
+  client    Client     @relation(fields: [clientId], references: [id])
+  tradeIn   TradeIn?
+  documents Document[]
+  reminders PostSaleReminder[]
+}
+
+model TradeIn {
+  id              String   @id @default(cuid())
+  saleId          String   @unique
+  vehicleId       String?  @unique
+  brand           String
+  model           String
+  version         String?
+  yearFab         Int?
+  yearModel       Int?
+  plate           String?
+  color           String?
+  km              Int?
+  evaluatedValue  Float
+  debtAmount      Float    @default(0)
+  debtNotes       String?
+  inspectionNotes String?
+  approved        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  sale    Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  vehicle Vehicle? @relation("TradeInVehicle", fields: [vehicleId], references: [id])
+}
+
+model Document {
+  id        String            @id @default(cuid())
+  type      DocumentType
+  ownerType DocumentOwnerType
+  name      String
+  fileName  String
+  filePath  String
+  mimeType  String?
+  size      Int?
+  status    String            @default("PENDENTE")
+  notes     String?
+
+  vehicleId String?
+  saleId    String?
+  clientId  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  sale    Sale?    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  client  Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model PostSaleReminder {
+  id        String   @id @default(cuid())
+  saleId    String
+  clientId  String
+  dayOffset Int
+  dueDate   DateTime
+  completed Boolean  @default(false)
+  notes     String?
+  createdAt DateTime @default(now())
+
+  sale   Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
