@@ -1,8 +1,17 @@
 ﻿"use client";
 
+import { useEffect, useState } from "react";
+
 const COLORS = ["#0f172a", "#059669", "#2563eb", "#d97706", "#dc2626"];
 
+function useMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
+
 export function SalesByPaymentChart({ data }: { data: { name: string; value: number }[] }) {
+  const mounted = useMounted();
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
   let acc = 0;
   const radius = 80;
@@ -17,6 +26,8 @@ export function SalesByPaymentChart({ data }: { data: { name: string; value: num
     return { ...d, dash, offset, color: COLORS[i % COLORS.length], pct };
   });
 
+  if (!mounted) return <div className="h-72 animate-pulse rounded-lg bg-muted/40" />;
+
   return (
     <div className="h-72 flex items-center gap-6">
       <svg viewBox="0 0 240 240" className="h-56 w-56 shrink-0">
@@ -25,7 +36,7 @@ export function SalesByPaymentChart({ data }: { data: { name: string; value: num
           <circle key={i} cx={cx} cy={cy} r={radius} fill="none" stroke={s.color} strokeWidth="28"
             strokeDasharray={`${s.dash} ${circumference - s.dash}`} strokeDashoffset={s.offset} transform={`rotate(-90 ${cx} ${cy})`} />
         ))}
-        <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground text-2xl font-semibold" fontSize="22">{total === 1 && data.length===0 ? 0 : data.reduce((s,d)=>s+d.value,0)}</text>
+        <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground text-2xl font-semibold" fontSize="22">{data.reduce((s, d) => s + d.value, 0)}</text>
         <text x={cx} y={cy + 18} textAnchor="middle" className="fill-muted-foreground" fontSize="11">vendas</text>
       </svg>
       <div className="space-y-2 text-sm min-w-0">
@@ -42,8 +53,12 @@ export function SalesByPaymentChart({ data }: { data: { name: string; value: num
 }
 
 export function SalesFlowChart({ data }: { data: { month: string; vendas: number; faturamento: number }[] }) {
-  const maxFat = Math.max(1, ...data.map(d => d.faturamento));
-  const maxVend = Math.max(1, ...data.map(d => d.vendas));
+  const mounted = useMounted();
+  const maxFat = Math.max(1, ...data.map((d) => d.faturamento));
+  const maxVend = Math.max(1, ...data.map((d) => d.vendas));
+
+  if (!mounted) return <div className="h-72 animate-pulse rounded-lg bg-muted/40" />;
+
   return (
     <div className="h-72 flex flex-col">
       <div className="flex-1 flex items-end gap-3 border-b pb-2">
